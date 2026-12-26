@@ -1063,11 +1063,11 @@ async function handle(ctx, request, response) {
         for (const [routeKey, ids] of grouped) {
           const profile = providers[routeKey]
           if (profile === undefined) continue
-          const before = Array.isArray(profile.models) ? profile.models.map(model => model?.id) : []
+          const before = new Set(Array.isArray(profile.models) ? profile.models.map(model => model?.id) : [])
           const after = reconcileModels(profile.models, ids)
           providers[routeKey] = { ...profile, models: after }
           summary.routes.push(routeKey)
-          for (const model of after) if (!before.includes(model.id)) summary.added.push(`${routeKey}/${model.id}`)
+          for (const model of after) if (!before.has(model.id)) summary.added.push(`${routeKey}/${model.id}`)
         }
         return { ...base, providers }
       })
