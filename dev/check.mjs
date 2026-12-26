@@ -4,7 +4,9 @@
  */
 
 import { readFileSync, existsSync, readdirSync } from 'node:fs'
-import { spawnSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
+import { availableParallelism } from 'node:os'
+import { promisify } from 'node:util'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -158,11 +160,23 @@ const syntaxFiles = ['index.js', 'client.js']
 for (const rel of walk('lib').concat(walk('dev'))) {
   if (/\.(js|mjs|cjs)$/.test(rel)) syntaxFiles.push(rel)
 }
-for (const file of syntaxFiles) {
-  const bytes = readFileSync(join(root, file))
+const run = promisify(execFile)
+async function checkSyntax(file) {
+  const path = join(root, file)
+  const bytes = readFileSync(path)
   if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) fail(`${file} starts with a byte-order mark`)
-  const result = spawnSync(process.execPath, ['--check', join(root, file)], { encoding: 'utf8' })
-  if (result.status !== 0) fail(`${file} failed syntax check: ${result.stderr.trim().split('\n')[0]}`)
+  try {
+    await run(process.execPath, ['--check', path])
+  } catch (error) {
+    const location = error.stderr?.split('\n', 1)[0]
+    return `${file} failed syntax check: ${location || error.code || error.signal || 'unknown error'}`
+  }
+}
+// Limit concurrent Node processes and report failures in discovery order.
+const batchSize = Math.min(2, availableParallelism())
+for (let i = 0; i < syntaxFiles.length; i += batchSize) {
+  const results = await Promise.all(syntaxFiles.slice(i, i + batchSize).map(checkSyntax))
+  for (const problem of results) if (problem) fail(problem)
 }
 notes.push(`syntax checked ${syntaxFiles.length} files`)
 
