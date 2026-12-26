@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "check": "node dev/check.mjs",
-    "test": "node dev/secrets-test.mjs && node dev/account-selection-test.mjs && node dev/routing-transition-test.mjs && node dev/usage-test.mjs && node dev/proxy-fixes-test.mjs",
-    "verify": "node dev/check.mjs && node dev/secrets-test.mjs && node dev/account-selection-test.mjs && node dev/routing-transition-test.mjs && node dev/usage-test.mjs && node dev/proxy-fixes-test.mjs"
+    "test": "node dev/secrets-test.mjs && node dev/account-selection-test.mjs && node dev/routing-transition-test.mjs && node dev/usage-test.mjs && node dev/proxy-fixes-test.mjs && node dev/recent-subagents-test.mjs",
+    "verify": "node dev/check.mjs && node dev/secrets-test.mjs && node dev/account-selection-test.mjs && node dev/routing-transition-test.mjs && node dev/usage-test.mjs && node dev/proxy-fixes-test.mjs && node dev/recent-subagents-test.mjs"
   },
   "description": "Account manager for DeepSeek Harness: headless CLIProxyAPI lifecycle, OAuth subscription sign-in, 5-hour and weekly quota windows, and account rotation. Secrets stay in the DSH credential seam.",
   "keywords": [
