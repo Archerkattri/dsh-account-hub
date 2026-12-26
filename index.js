@@ -19,7 +19,8 @@
  */
 
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { createRecentSubagents } from './lib/recent-subagents.js'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
@@ -524,50 +525,8 @@ async function opencodeQuota(ctx) {
   return value
 }
 
-const subagentCache = { at: 0, value: [] }
-
-/**
- * Recent subagents with the route and effort each child actually used.
- * Reads the session projection cache (metadata only; no transcripts).
- * @returns up to eight newest children of the newest root session.
- */
-function recentSubagents() {
-  if (Date.now() - subagentCache.at < 60_000) return subagentCache.value
-  const dir = join(homedir(), '.dsh', 'storages', 'session_projcache', 'sessions')
-  const roots = []
-  let names = []
-  try { names = readdirSync(dir).filter(name => name.endsWith('.json')) } catch { names = [] }
-  for (const file of names) {
-    try {
-      const record = JSON.parse(readFileSync(join(dir, file), 'utf8'))?.record
-      const catalog = record?.rows?.subagentCatalog?.val?.head?.values
-      if (!Array.isArray(catalog) || catalog.length === 0) continue
-      const newest = Math.max(...catalog.map(child => Number(child.childCreatedAt) || 0))
-      roots.push({ root: file.replace(/\.json$/, ''), newest, catalog })
-    } catch { /* skip unreadable cache entry */ }
-  }
-  roots.sort((left, right) => right.newest - left.newest)
-  const value = (roots[0]?.catalog ?? []).slice(-8).reverse().map(child => {
-    let route = {}
-    try {
-      const record = JSON.parse(readFileSync(join(dir, `${child.childId}.json`), 'utf8'))?.record
-      route = record?.rows?.modelSelection?.val?.lastUsed ?? {}
-      const title = record?.rows?.title?.val
-      return {
-        id: child.childId,
-        name: child.name,
-        label: child.label,
-        title: typeof title === 'string' ? title : undefined,
-        model: route.model,
-        provider: route.provider,
-        effort: route.reasoningEffort,
-      }
-    } catch { return { id: child.childId, name: child.name, label: child.label } }
-  })
-  subagentCache.at = Date.now()
-  subagentCache.value = value
-  return value
-}
+const recentSubagents = createRecentSubagents(() =>
+  join(homedir(), '.dsh', 'storages', 'session_projcache', 'sessions'))
 
 /** Qwen's token-plan API exposes no usage read; report the plan only. */
 function qwenQuota() {
